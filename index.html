@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Herní dílna</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font: 15px/1.5 system-ui, sans-serif;
+    --page: #0e0e17;
+    --panel: #151522;
+    --raised: #1c1c2b;
+    --border: #303044;
+    --ink: #f5f2ff;
+    --muted: #aaa9bf;
+    --accent: #c1a8ff;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: var(--page); }
+  [hidden] { display: none !important; }
+  button, input, textarea { font: inherit; }
+  button {
+    border: 1px solid var(--border); border-radius: 9px; color: inherit;
+    background: var(--raised); padding: 8px 13px; font-weight: 650; cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: #817198; }
+  button:disabled { opacity: .48; cursor: default; }
+  .primary { color: #171028; background: var(--accent); border-color: var(--accent); }
+  .primary:hover:not(:disabled) { background: #d3bfff; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  header { border-bottom: 1px solid var(--border); background: var(--panel); }
+  .header-inner, .layout { max-width: 1440px; margin: auto; }
+  .header-inner { display: flex; align-items: center; gap: 12px; padding: 16px 30px; }
+  .mark {
+    display: grid; place-items: center; width: 36px; aspect-ratio: 1;
+    color: var(--accent); background: #302347; border-radius: 10px;
+    font: 700 15px ui-monospace, monospace;
+  }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 19px; letter-spacing: -.025em; }
+  h2 { font-size: 15px; }
+  .layout {
+    display: grid; grid-template-columns: minmax(210px, 250px) minmax(0, 1fr);
+    gap: 22px; align-items: start; padding: 26px 30px;
+  }
+  .card { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); }
+  aside { padding: 16px; }
+  aside .primary { width: 100%; margin: 12px 0; }
+  .muted, .hint { color: var(--muted); font-size: 13px; }
+  ul { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0; }
+  .project { display: block; width: 100%; text-align: left; overflow-wrap: anywhere; }
+  .project[aria-current="true"] { color: var(--accent); background: #2a213c; border-color: #6a538c; }
+  .work { display: grid; gap: 14px; }
+  .title-row, .bar, .bottom { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+  .title-row { justify-content: space-between; }
+  .title-row label { display: grid; gap: 5px; font-size: 13px; color: var(--muted); flex: 1 1 235px; }
+  input[type="text"] {
+    width: 100%; min-width: 0; border: 1px solid var(--border); border-radius: 9px;
+    padding: 9px 12px; background: var(--panel); color: var(--ink); font-size: 18px; font-weight: 650;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; align-self: end; }
+  .bar, .bottom { padding: 12px 14px; justify-content: space-between; }
+  .controls { display: flex; flex-wrap: wrap; gap: 7px; }
+  .tab { background: transparent; }
+  .tab[aria-selected="true"] { background: #2a213c; color: var(--accent); border-color: #6a538c; }
+  .bottom, .bar { background: var(--panel); }
+  .bar { border-radius: var(--radius) var(--radius) 0 0; border-bottom: 1px solid var(--border); }
+  .bottom { border-radius: 0 0 var(--radius) var(--radius); border-top: 1px solid var(--border); }
+  #code, #stage { display: block; width: 100%; height: clamp(360px, 61vh, 850px); }
+  #code {
+    resize: vertical; border: 0; margin: 0; padding: 19px; color: #e4d8ff;
+    background: #10101b; font: 14px/1.65 ui-monospace, monospace; tab-size: 2;
+  }
+  #code:focus-visible { outline-offset: -2px; }
+  #stage { position: relative; display: grid; background: #0f0f19; }
+  #stage:fullscreen { width: 100%; height: 100%; }
+  #stage iframe { display: block; width: 100%; height: 100%; border: 0; background: white; }
+  .stage-empty { margin: auto; padding: 20px; text-align: center; }
+  .stage-empty p { margin-top: 5px; }
+  #status { min-height: 1.5em; overflow-wrap: anywhere; }
+  #status.error { color: #ffa9af; }
+  @media (max-width: 760px) {
+    .header-inner, .layout { padding: 14px; }
+    .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+    #projects { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); max-height: 145px; overflow: auto; }
+    #code, #stage { height: max(360px, 56vh); }
+    .bar, .bottom { padding: 9px; }
+  }
+  @media (max-width: 420px) { #code { font-size: 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <span class="mark" aria-hidden="true">&lt;/&gt;</span>
+    <h1>Herní dílna</h1>
+  </div>
+</header>
+<div class="layout">
+  <aside class="card" aria-labelledby="projects-heading">
+    <h2 id="projects-heading">Moje projekty</h2>
+    <button id="new" class="primary" type="button">＋ Nový projekt</button>
+    <p id="empty" class="muted">Uložené projekty se objeví tady.</p>
+    <ul id="projects"></ul>
+  </aside>
+  <main class="work">
+    <div class="title-row">
+      <label>Název projektu
+        <input id="name" type="text" maxlength="80" placeholder="Moje hra" autocomplete="off">
+      </label>
+      <div class="actions">
+        <button id="export" type="button" disabled>Stáhnout HTML</button>
+        <button id="save" class="primary" type="button">Uložit a spustit</button>
+      </div>
+    </div>
+    <section class="card" aria-label="Editor hry">
+      <div class="bar">
+        <div class="controls" role="tablist" aria-label="Zobrazení">
+          <button id="code-tab" class="tab" type="button" role="tab" aria-selected="true" aria-controls="editor">Kód</button>
+          <button id="play-tab" class="tab" type="button" role="tab" aria-selected="false" aria-controls="player" tabindex="-1">Hra</button>
+        </div>
+        <div id="editor-tools" class="controls">
+          <button id="demo" type="button">Vyzkoušet ukázku</button>
+          <button id="import" type="button">Načíst HTML</button>
+          <input id="file" type="file" accept=".html,.htm,text/html" hidden>
+        </div>
+        <div id="player-tools" class="controls" hidden>
+          <button id="stop" type="button" disabled>Zastavit</button>
+          <button id="full" type="button" disabled>Celá obrazovka</button>
+        </div>
+      </div>
+      <div id="editor" role="tabpanel" aria-labelledby="code-tab">
+        <textarea id="code" aria-label="HTML kód hry" placeholder="Sem vlož celý HTML kód hry. Může obsahovat CSS ve značce &lt;style&gt; a JavaScript ve značce &lt;script&gt;." spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      </div>
+      <div id="player" role="tabpanel" aria-labelledby="play-tab" hidden>
+        <div id="stage">
+          <div class="stage-empty">
+            <h2 id="stage-title">Hra ještě neběží</h2>
+            <p class="muted">Spustíš ji tlačítkem „Uložit a spustit“.</p>
+          </div>
+        </div>
+      </div>
+      <div class="bottom">
+        <p id="status" class="hint" role="status">Projekty se ukládají do tohoto prohlížeče.</p>
+        <button id="remove" type="button" hidden>Smazat projekt</button>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  'use strict';
+
+  const STORAGE_KEY = 'herni-dilna.projekty.v1';
+  const byId = id => document.getElementById(id);
+  const titleInput = byId('name');
+  const codeInput = byId('code');
+  const fileInput = byId('file');
+  const stage = byId('stage');
+  const stageEmpty = stage.firstElementChild;
+  const status = byId('status');
+  const codeTab = byId('code-tab');
+  const playTab = byId('play-tab');
+  const exportButton = byId('export');
+  const removeButton = byId('remove');
+  let activeProject = null;
+  let frame = null;
+  let projects = [];
+
+  const demo = `<!doctype html>
+<html lang="cs">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chyť hvězdu</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+    font: 18px system-ui, sans-serif; color: white; background: #19132d; }
+  main { width: min(460px, 90vw); text-align: center; }
+  h1 { margin: 12px 0; font-size: 26px; }
+  #board { position: relative; height: min(52vh, 270px); min-height: 120px;
+    border: 2px solid #6f52a3; border-radius: 16px; background: #262041; }
+  button { position: absolute; width: 48px; height: 48px; left: 18px; top: 18px;
+    border: 0; border-radius: 12px; background: #ffdd85; color: #3b2465;
+    font-size: 27px; cursor: pointer; }
+</style>
+<main>
+  <h1>Chyť hvězdu</h1>
+  <p>Body <strong id="points">0</strong></p>
+  <div id="board"><button id="star" type="button" aria-label="Chytit hvězdu">★</button></div>
+</main>
+<script>
+  const star = document.getElementById('star');
+  const board = document.getElementById('board');
+  let points = 0;
+  star.addEventListener('click', () => {
+    document.getElementById('points').textContent = ++points;
+    star.style.left = Math.random() * Math.max(0, board.clientWidth - star.offsetWidth) + 'px';
+    star.style.top = Math.random() * Math.max(0, board.clientHeight - star.offsetHeight) + 'px';
+  });
+<\/script>
+</html>`;
+
+  function report(message, error = false) {
+    status.textContent = message;
+    status.classList.toggle('error', error);
+  }
+
+  function readProjects() {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+    if (!Array.isArray(saved) || saved.some(project =>
+      !project || !['id', 'name', 'code'].every(field => typeof project[field] === 'string')
+    )) {
+      throw new Error('Neplatný seznam projektů');
+    }
+    return saved;
+  }
+
+  function writeProjects(update) {
+    try {
+      const updated = update(readProjects());
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+      projects = updated;
+      return true;
+    } catch (error) {
+      const reason = error.name === 'QuotaExceededError'
+        ? 'V prohlížeči došlo místo.'
+        : 'K uloženým projektům teď není přístup.';
+      report(reason + ' Kód si můžeš stáhnout tlačítkem „Stáhnout HTML“.', true);
+      return false;
+    }
+  }
+
+  function renderProjects() {
+    const list = byId('projects');
+    byId('empty').hidden = projects.length > 0;
+    list.replaceChildren();
+    for (const project of projects) {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'project';
+      button.textContent = project.name;
+      if (project.id === activeProject?.id) button.setAttribute('aria-current', 'true');
+      button.addEventListener('click', () => {
+        if (project.id !== activeProject?.id && canDiscard()) openProject(project);
+      });
+      list.append(item);
+      item.append(button);
+    }
+    removeButton.hidden = !projects.some(project => project.id === activeProject?.id);
+  }
+
+  function showTab(play) {
+    byId('editor').hidden = byId('editor-tools').hidden = play;
+    byId('player').hidden = byId('player-tools').hidden = !play;
+    codeTab.setAttribute('aria-selected', String(!play));
+    playTab.setAttribute('aria-selected', String(play));
+    codeTab.tabIndex = play ? -1 : 0;
+    playTab.tabIndex = play ? 0 : -1;
+  }
+
+  function stopGame(heading = 'Hra ještě neběží') {
+    frame?.remove();
+    frame = null;
+    stageEmpty.hidden = false;
+    byId('stage-title').textContent = heading;
+    byId('stop').disabled = byId('full').disabled = true;
+  }
+
+  function runGame(project) {
+    stopGame();
+    frame = document.createElement('iframe');
+    frame.title = project.name;
+    frame.setAttribute('sandbox', 'allow-scripts allow-pointer-lock');
+    frame.setAttribute('allowfullscreen', '');
+    frame.srcdoc = project.code;
+    stageEmpty.hidden = true;
+    stage.append(frame);
+    byId('stop').disabled = byId('full').disabled = false;
+    frame.focus();
+  }
+
+  function openProject(project = null) {
+    activeProject = project;
+    titleInput.value = project?.name ?? '';
+    codeInput.value = project?.code ?? '';
+    syncExport();
+    stopGame();
+    showTab(false);
+    renderProjects();
+    report(project ? 'Projekt byl otevřen.' : 'Vlož kód hry nebo načti soubor HTML.');
+  }
+
+  function hasEdits() {
+    return titleInput.value !== (activeProject?.name ?? '') ||
+      codeInput.value !== (activeProject?.code ?? '');
+  }
+
+  function canDiscard() {
+    return !hasEdits() || confirm('Zahodit neuložené změny?');
+  }
+
+  function projectName() {
+    return titleInput.value.trim() || 'Moje hra';
+  }
+
+  function saveAndRun() {
+    if (!codeInput.value.trim()) {
+      showTab(false);
+      report('Nejdřív vlož HTML kód hry.', true);
+      codeInput.focus();
+      return;
+    }
+    const project = {
+      id: activeProject?.id ?? (globalThis.crypto?.randomUUID?.() || Date.now() + '-' + Math.random()),
+      name: projectName(),
+      code: codeInput.value
+    };
+    const saved = writeProjects(current => [project, ...current.filter(item => item.id !== project.id)]);
+    if (!saved) return;
+
+    activeProject = project;
+    titleInput.value = project.name;
+    renderProjects();
+    showTab(true);
+    runGame(project);
+    report('Projekt uložen. Pro ovládání klávesnicí klikni do hry.');
+  }
+
+  function syncExport() {
+    exportButton.disabled = !codeInput.value.trim();
+  }
+
+  byId('new').addEventListener('click', () => {
+    if (!canDiscard()) return;
+    openProject();
+    titleInput.focus();
+  });
+  byId('save').addEventListener('click', saveAndRun);
+  codeTab.addEventListener('click', () => showTab(false));
+  playTab.addEventListener('click', () => showTab(true));
+  for (const tab of [codeTab, playTab]) {
+    tab.addEventListener('keydown', event => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const play = event.key === 'End' || (event.key !== 'Home' && tab === codeTab);
+      showTab(play);
+      (play ? playTab : codeTab).focus();
+    });
+  }
+
+  byId('stop').addEventListener('click', () => {
+    stopGame('Hra byla zastavena');
+    playTab.focus();
+    report('Hra byla zastavena.');
+  });
+  byId('full').addEventListener('click', async () => {
+    try {
+      await stage.requestFullscreen();
+      frame?.focus();
+    } catch {
+      report('Celá obrazovka teď není dostupná v tomto prohlížeči.', true);
+    }
+  });
+  byId('demo').addEventListener('click', () => {
+    if (codeInput.value.trim() && !confirm('Otevřít ukázku v novém projektu? ' +
+      (hasEdits() ? 'Neuložené změny zahodíš.' : ''))) return;
+    if (!codeInput.value.trim() && !canDiscard()) return;
+    openProject();
+    titleInput.value = 'Chyť hvězdu';
+    codeInput.value = demo;
+    syncExport();
+    report('Ukázku spustíš tlačítkem „Uložit a spustit“.');
+  });
+  byId('import').addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (!file || !canDiscard()) return;
+    const previous = { project: activeProject, name: titleInput.value, code: codeInput.value };
+    try {
+      const code = await file.text();
+      if (previous.project !== activeProject || previous.name !== titleInput.value ||
+          previous.code !== codeInput.value) return;
+      openProject();
+      titleInput.value = file.name.replace(/\.html?$/i, '').slice(0, 80);
+      codeInput.value = code;
+      syncExport();
+      report('HTML bylo načteno. Klikni na „Uložit a spustit“.');
+    } catch {
+      report('Soubor se nepodařilo načíst.', true);
+    }
+  });
+  codeInput.addEventListener('input', syncExport);
+  exportButton.addEventListener('click', () => {
+    const filename = projectName().replace(/[\\/:*?"<>|]/g, '_').replace(/[. ]+$/, '');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([codeInput.value], { type: 'text/html;charset=utf-8' }));
+    link.download = (filename || 'hra') + '.html';
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  });
+  removeButton.addEventListener('click', () => {
+    if (!activeProject || !confirm('Smazat projekt „' + activeProject.name + '“ včetně změn v editoru?')) return;
+    if (!writeProjects(current => current.filter(project => project.id !== activeProject.id))) return;
+    openProject();
+    report('Projekt byl smazán.');
+    titleInput.focus();
+  });
+  addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      saveAndRun();
+    }
+  });
+  addEventListener('storage', event => {
+    if (event.key !== null && event.key !== STORAGE_KEY) return;
+    try {
+      projects = readProjects();
+      renderProjects();
+    } catch {
+      report('Seznam projektů se nepodařilo načíst.', true);
+    }
+  });
+  addEventListener('beforeunload', event => {
+    if (!hasEdits()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
+  try {
+    projects = readProjects();
+  } catch {
+    report('Seznam projektů se nepodařilo načíst. Kód si můžeš stáhnout jako HTML.', true);
+  }
+  renderProjects();
+</script>
+</body>
+</html>
